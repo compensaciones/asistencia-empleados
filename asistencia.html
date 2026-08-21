@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Registro de Asistencia</title>
+<style>
+  :root{
+    --bg: #14181f;
+    --panel: #1c222c;
+    --panel-2: #232a36;
+    --line: #2c3442;
+    --text: #eef1f5;
+    --muted: #8a93a3;
+    --amber: #e8a33d;
+    --amber-dim: #7a5a25;
+    --green: #4caf7d;
+    --red: #d96a5a;
+    --mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+    --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  *{ box-sizing:border-box; }
+
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(circle at 50% 0%, #1b2230 0%, var(--bg) 55%);
+    color:var(--text);
+    font-family:var(--sans);
+    display:flex;
+    justify-content:center;
+    padding:28px 16px 60px;
+  }
+
+  .wrap{ width:100%; max-width:420px; }
+
+  /* -------- Reloj / cabecera -------- */
+  .clock-band{
+    text-align:center;
+    margin-bottom:22px;
+  }
+  .clock-band .time{
+    font-family:var(--mono);
+    font-size:44px;
+    font-weight:600;
+    letter-spacing:1px;
+    color:var(--amber);
+    line-height:1;
+  }
+  .clock-band .date{
+    margin-top:6px;
+    font-size:13px;
+    color:var(--muted);
+    text-transform:capitalize;
+    letter-spacing:.3px;
+  }
+
+  /* -------- Tarjeta empleado -------- */
+  .card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:22px 20px;
+    margin-bottom:16px;
+  }
+
+  .emp-row{
+    display:flex;
+    align-items:center;
+    gap:14px;
+  }
+  .avatar{
+    width:46px; height:46px;
+    border-radius:50%;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    display:flex; align-items:center; justify-content:center;
+    font-family:var(--mono);
+    font-weight:700;
+    color:var(--amber);
+    font-size:16px;
+    flex-shrink:0;
+  }
+  .emp-name{ font-size:17px; font-weight:600; }
+  .emp-id{ font-size:12px; color:var(--muted); font-family:var(--mono); margin-top:2px; }
+
+  .status-line{
+    display:flex; align-items:center; gap:8px;
+    margin-top:6px; font-size:13px; color:var(--muted);
+  }
+  .dot{ width:6px; height:6px; border-radius:50%; background:var(--muted); }
+  .dot.ok{ background:var(--green); }
+  .dot.err{ background:var(--red); }
+
+  /* -------- Botones de marcado -------- */
+  .actions{
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr;
+    gap:10px;
+    margin-bottom:16px;
+  }
+  .btn{
+    border:1px solid var(--line);
+    background:var(--panel);
+    color:var(--text);
+    border-radius:14px;
+    padding:16px 6px 14px;
+    display:flex; flex-direction:column; align-items:center; gap:8px;
+    cursor:pointer;
+    font-family:var(--sans);
+    transition:transform .12s ease, border-color .12s ease, background .12s ease;
+  }
+  .btn:active{ transform:scale(.96); }
+  .btn:disabled{ opacity:.45; cursor:not-allowed; transform:none; }
+
+  .btn .ic{ width:22px; height:22px; }
+  .btn .lbl{ font-size:12.5px; font-weight:600; letter-spacing:.2px; }
+
+  .btn.entrada:hover:not(:disabled){ border-color:var(--green); }
+  .btn.refrigerio:hover:not(:disabled){ border-color:var(--amber); }
+  .btn.salida:hover:not(:disabled){ border-color:var(--red); }
+
+  .btn.entrada .ic{ color:var(--green); }
+  .btn.refrigerio .ic{ color:var(--amber); }
+  .btn.salida .ic{ color:var(--red); }
+
+  /* -------- Toast de confirmación -------- */
+  .toast{
+    position:fixed;
+    left:50%; bottom:24px;
+    transform:translate(-50%, 16px);
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    padding:12px 18px;
+    border-radius:12px;
+    font-size:13.5px;
+    display:flex; align-items:center; gap:10px;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .25s ease, transform .25s ease;
+    max-width:88vw;
+    z-index:50;
+  }
+  .toast.show{ opacity:1; transform:translate(-50%, 0); pointer-events:auto; }
+  .toast .dot{ width:8px; height:8px; }
+
+  /* -------- Historial -------- */
+  .hist-head{
+    display:flex; align-items:baseline; justify-content:space-between;
+    margin:8px 4px 10px;
+  }
+  .hist-head h2{
+    font-size:13px; text-transform:uppercase; letter-spacing:.8px;
+    color:var(--muted); font-weight:600; margin:0;
+  }
+  .hist-head button{
+    background:none; border:none; color:var(--amber);
+    font-size:12px; cursor:pointer; font-family:var(--sans);
+  }
+
+  .hist-list{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:16px;
+    overflow:hidden;
+  }
+  .hist-row{
+    display:flex; align-items:center; gap:12px;
+    padding:12px 16px;
+    border-bottom:1px solid var(--line);
+    font-size:13.5px;
+  }
+  .hist-row:last-child{ border-bottom:none; }
+  .hist-tag{
+    font-family:var(--mono);
+    font-size:10.5px;
+    font-weight:700;
+    padding:3px 7px;
+    border-radius:6px;
+    letter-spacing:.4px;
+    text-transform:uppercase;
+    flex-shrink:0;
+    width:74px;
+    text-align:center;
+  }
+  .hist-tag.Entrada{ background:rgba(76,175,125,.15); color:var(--green); }
+  .hist-tag.Refrigerio{ background:rgba(232,163,61,.15); color:var(--amber); }
+  .hist-tag.Salida{ background:rgba(217,106,90,.15); color:var(--red); }
+
+  .hist-time{ font-family:var(--mono); font-size:13px; color:var(--text); }
+  .hist-date{ margin-left:auto; font-size:11.5px; color:var(--muted); }
+
+  .empty-state, .loading-state{
+    padding:26px 16px;
+    text-align:center;
+    color:var(--muted);
+    font-size:13px;
+  }
+
+  .id-form{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:22px 20px;
+    text-align:center;
+  }
+  .id-form p{ color:var(--muted); font-size:13px; margin:0 0 14px; }
+  .id-form input{
+    width:100%;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    color:var(--text);
+    border-radius:10px;
+    padding:11px 12px;
+    font-family:var(--mono);
+    font-size:14px;
+    margin-bottom:12px;
+    text-align:center;
+  }
+  .id-form button{
+    width:100%;
+    background:var(--amber);
+    color:#1a1408;
+    border:none;
+    border-radius:10px;
+    padding:11px;
+    font-weight:700;
+    font-size:13.5px;
+    cursor:pointer;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="clock-band">
+    <div class="time" id="liveTime">--:--:--</div>
+    <div class="date" id="liveDate">—</div>
+  </div>
+
+  <div id="app"><!-- se llena por JS --></div>
+
+</div>
+
+<div class="toast" id="toast">
+  <span class="dot" id="toastDot"></span>
+  <span id="toastMsg">Mensaje</span>
+</div>
+
+<script>
+/* =======================================================
+   CONFIGURA ESTO: pega la URL /exec de tu Web App
+   ======================================================= */
+const SCRIPT_URL = "https://script.google.com/macros/s/AKfycby9nSLfGlXlKIqjIwH6XB-gFdm9-WbcqsDe0ii2KMObdUrrXXL1ZhAjkN7QW_uKU7PA/exec";
+
+/* ------------------------------------------------------- */
+
+const params = new URLSearchParams(window.location.search);
+let employeeId = params.get("id");
+let employee = null;
+
+const app = document.getElementById("app");
+
+// ---------- Reloj en vivo ----------
+function tickClock(){
+  const now = new Date();
+  document.getElementById("liveTime").textContent =
+    now.toLocaleTimeString('es-PE', { hour12:false });
+  document.getElementById("liveDate").textContent =
+    now.toLocaleDateString('es-PE', { weekday:'long', day:'numeric', month:'long' });
+}
+tickClock();
+setInterval(tickClock, 1000);
+
+// ---------- Toast ----------
+function showToast(msg, type){
+  const toast = document.getElementById("toast");
+  const dot = document.getElementById("toastDot");
+  document.getElementById("toastMsg").textContent = msg;
+  dot.className = "dot " + (type === "error" ? "err" : "ok");
+  toast.classList.add("show");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => toast.classList.remove("show"), 3200);
+}
+
+// ---------- Llamadas al Apps Script ----------
+async function apiGet(action, extra){
+  const url = new URL(SCRIPT_URL);
+  url.searchParams.set("action", action);
+  if (employeeId) url.searchParams.set("id", employeeId);
+  if (extra) Object.entries(extra).forEach(([k,v]) => url.searchParams.set(k,v));
+  const res = await fetch(url.toString());
+  return res.json();
+}
+
+async function apiPost(payload){
+  const res = await fetch(SCRIPT_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" }, // evita preflight CORS
+    body: JSON.stringify(payload)
+  });
+  return res.json();
+}
+
+// ---------- Renderizado ----------
+function initials(name){
+  return name.split(" ").filter(Boolean).slice(0,2).map(w => w[0].toUpperCase()).join("");
+}
+
+function renderIdForm(){
+  app.innerHTML = `
+    <div class="id-form">
+      <p>No se detectó un código de empleado válido en el enlace.<br>Ingresa tu ID manualmente:</p>
+      <input id="manualId" placeholder="Ej. EMP001" autocapitalize="characters">
+      <button id="manualBtn">Continuar</button>
+    </div>`;
+  document.getElementById("manualBtn").onclick = () => {
+    const val = document.getElementById("manualId").value.trim();
+    if (!val) return;
+    employeeId = val;
+    boot();
+  };
+}
+
+function renderApp(){
+  app.innerHTML = `
+    <div class="card">
+      <div class="emp-row">
+        <div class="avatar">${initials(employee.nombre)}</div>
+        <div>
+          <div class="emp-name">${employee.nombre}</div>
+          <div class="emp-id">${employee.idEmpleado}</div>
+        </div>
+      </div>
+      <div class="status-line"><span class="dot ok"></span> Identidad verificada</div>
+    </div>
+
+    <div class="actions">
+      <button class="btn entrada" data-tipo="Entrada">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5l7 7-7 7"/></svg>
+        <span class="lbl">Entrada</span>
+      </button>
+      <button class="btn refrigerio" data-tipo="Refrigerio">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+        <span class="lbl">Refrigerio</span>
+      </button>
+      <button class="btn salida" data-tipo="Salida">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 19l-7-7 7-7"/></svg>
+        <span class="lbl">Salida</span>
+      </button>
+    </div>
+
+    <div class="hist-head">
+      <h2>Últimos registros</h2>
+      <button id="refreshHist">Actualizar</button>
+    </div>
+    <div class="hist-list" id="histList">
+      <div class="loading-state">Cargando historial…</div>
+    </div>
+  `;
+
+  document.querySelectorAll(".btn[data-tipo]").forEach(btn => {
+    btn.addEventListener("click", () => marcar(btn.dataset.tipo, btn));
+  });
+  document.getElementById("refreshHist").onclick = loadHistory;
+
+  loadHistory();
+}
+
+async function marcar(tipo, btnEl){
+  document.querySelectorAll(".btn[data-tipo]").forEach(b => b.disabled = true);
+  try{
+    const r = await apiPost({ idEmpleado: employeeId, tipo });
+    if (r.result === "success"){
+      showToast(`${tipo} registrada — ${r.nombre}`, "ok");
+      loadHistory();
+    } else {
+      showToast(r.message || "No se pudo registrar", "error");
+    }
+  } catch(err){
+    showToast("Error de conexión. Intenta nuevamente.", "error");
+  } finally {
+    document.querySelectorAll(".btn[data-tipo]").forEach(b => b.disabled = false);
+  }
+}
+
+async function loadHistory(){
+  const list = document.getElementById("histList");
+  list.innerHTML = `<div class="loading-state">Cargando historial…</div>`;
+  try{
+    const r = await apiGet("getHistory");
+    if (r.result !== "success" || !r.registros || r.registros.length === 0){
+      list.innerHTML = `<div class="empty-state">Aún no hay registros para hoy.</div>`;
+      return;
+    }
+    list.innerHTML = r.registros.map(row => {
+      const [fecha, hora, , , tipo] = row;
+      return `
+        <div class="hist-row">
+          <span class="hist-tag ${tipo}">${tipo}</span>
+          <span class="hist-time">${hora}</span>
+          <span class="hist-date">${fecha}</span>
+        </div>`;
+    }).join("");
+  } catch(err){
+    list.innerHTML = `<div class="empty-state">No se pudo cargar el historial.</div>`;
+  }
+}
+
+// ---------- Arranque ----------
+async function boot(){
+  if (!employeeId){
+    renderIdForm();
+    return;
+  }
+  app.innerHTML = `<div class="loading-state">Verificando empleado…</div>`;
+  try{
+    const r = await apiGet("getEmployee");
+    if (r.result === "success"){
+      employee = r.empleado;
+      renderApp();
+    } else {
+      showToast(r.message || "Empleado no encontrado", "error");
+      renderIdForm();
+    }
+  } catch(err){
+    app.innerHTML = `<div class="empty-state">No se pudo conectar con el servidor. Verifica la URL configurada en el script.</div>`;
+  }
+}
+
+boot();
+</script>
+</body>
+</html>
